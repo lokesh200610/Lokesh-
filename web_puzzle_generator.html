@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Web‑Based Puzzle Generator</title>
+  <style>
+    :root{
+      --bg:#0b1020;
+      --panel:#151c34;
+      --panel-2:#1b2442;
+      --text:#e9ecf1;
+      --muted:#9aa3b2;
+      --accent:#6aa9ff;
+      --accent-2:#8ef6d2;
+      --danger:#ff6a6a;
+      --ok:#7df57d;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      min-height:100vh;
+      background:
+        radial-gradient(1200px 700px at -10% -10%, #12204a 0, transparent 60%),
+        radial-gradient(900px 600px at 110% -10%, #0f2d3e 0, transparent 60%),
+        radial-gradient(1000px 800px at 50% 120%, #1b273a 0, transparent 60%),
+        var(--bg);
+      color:var(--text);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Inter, Arial, sans-serif;
+      display:grid;
+      grid-template-columns: 360px 1fr;
+      gap:20px;
+      padding:20px;
+    }
+    @media (max-width: 980px){
+      body{grid-template-columns: 1fr; padding:12px;}
+    }
+    .panel{
+      background: linear-gradient(180deg,var(--panel),var(--panel-2));
+      border:1px solid rgba(255,255,255,.06);
+      border-radius:16px;
+      box-shadow: 0 10px 30px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.03);
+    }
+    header.panel{
+      padding:16px 18px;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      grid-column: 1 / -1;
+    }
+    header h1{
+      font-size:18px;
+      margin:0;
+      letter-spacing:.3px;
+      font-weight:700;
+      display:flex;
+      align-items:center;
+      gap:10px;
+    }
+    header h1 .dot{width:9px;height:9px;border-radius:50%;background:var(--accent-2);box-shadow:0 0 12px var(--accent-2); display:inline-block}
+    header .right{
+      display:flex; align-items:center; gap:14px; color:var(--muted); font-size:14px;
+    }
+    .sidebar{
+      padding:16px;
+      display:flex;
+      flex-direction:column;
+      gap:14px;
+    }
+    .control{
+      background: rgba(255,255,255,.03);
+      border:1px solid rgba(255,255,255,.06);
+      border-radius:12px;
+      padding:12px;
+    }
+    .control h3{margin:0 0 10px; font-size:14px; color:var(--muted); font-weight:600; letter-spacing:.4px; text-transform:uppercase}
+    .row{display:flex; gap:10px; align-items:center; flex-wrap:wrap;}
+    label{
+      font-size:14px; color:var(--text); opacity:.9; min-width:90px;
+    }
+    input[type="file"], select{
+      flex:1 1 auto;
+      background:#0f1530;
+      color:var(--text);
+      border:1px solid rgba(255,255,255,.08);
+      padding:10px;
+      border-radius:10px;
+      font-size:14px;
+    }
+    .buttons { display:flex; gap:10px; flex-wrap:wrap; }
+    button{
+      border:0;
+      color:var(--text);
+      background: linear-gradient(180deg, #415ef0, #2d46c0);
+      padding:10px 14px;
+      border-radius:12px;
+      cursor:pointer;
+      font-weight:600;
+      letter-spacing:.2px;
+      transition: transform .06s ease, box-shadow .2s ease, filter .2s ease;
+      box-shadow: 0 6px 16px rgba(65,94,240,.35);
+    }
+    button:hover{ filter:brightness(1.05) }
+    button:active{ transform: translateY(1px) }
+    button.secondary{
+      background: linear-gradient(180deg, #2a334d, #222a44);
+      box-shadow:none;
+      color:#d9e0ef;
+    }
+    button.danger{
+      background: linear-gradient(180deg, #c03a3a, #962d2d);
+      box-shadow: 0 6px 16px rgba(192,58,58,.35);
+    }
+    .stats{
+      display:grid; grid-template-columns: repeat(3, 1fr); gap:10px;
+    }
+    .stat{
+      background: rgba(255,255,255,.03);
+      border:1px solid rgba(255,255,255,.06);
+      border-radius:12px;
+      padding:12px;
+      text-align:center;
+    }
+    .stat .label{ font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.4px }
+    .stat .value{ font-size:20px; font-weight:800; margin-top:4px }
+    .canvas-wrap{
+      padding:14px;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      position:relative;
+    }
+    canvas{
+      background: #0a0f22;
+      border-radius:16px;
+      border:1px solid rgba(255,255,255,.08);
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,.03), 0 20px 50px rgba(0,0,0,.4);
+      max-width:100%;
+      width:min(92vw, 900px);
+      height:auto;
+      touch-action:none;
+      cursor:grab;
+    }
+    .toast{
+      position:fixed; left:50%; top:20px; transform:translateX(-50%);
+      background: linear-gradient(180deg,#1e2b57,#19244a);
+      border:1px solid rgba(255,255,255,.1);
+      color:var(--text);
+      padding:10px 14px; border-radius:12px; box-shadow:0 10px 30px rgba(0,0,0,.4);
+      display:none; z-index:1000;
+    }
+    .progress{
+      height:10px; border-radius:8px; background:rgba(255,255,255,.08);
+      overflow:hidden; margin-top:8px;
+    }
+    .progress > div{ height:100%; background:linear-gradient(90deg, var(--accent), var(--accent-2)); width:0% }
+    .hint{
+      font-size:12px; color:var(--muted); margin-top:8px;
+    }
+    footer{
+      grid-column:1/-1; text-align:center; color:var(--muted); font-size:12px; padding:10px;
+    }
+  </style>
+</head>
+<body>
+  <header class="panel">
+    <h1><span class="dot"></span> Web‑Based Puzzle Generator</h1>
+    <div class="right">
+      <span id="status">Ready</span>
+    </div>
+  </header>
+
+  <aside class="panel sidebar">
+    <div class="control">
+      <h3>Source Image</h3>
+      <div class="row">
+        <label for="imageInput">Upload</label>
+        <input id="imageInput" type="file" accept="image/*">
+      </div>
+      <div class="hint">Tip: Use a high‑contrast image for a more fun puzzle.</div>
+    </div>
+
+    <div class="control">
+      <h3>Difficulty</h3>
+      <div class="row">
+        <label for="difficulty">Grid Size</label>
+        <select id="difficulty">
+          <option value="3">Easy (3×3)</option>
+          <option value="4" selected>Medium (4×4)</option>
+          <option value="5">Hard (5×5)</option>
+          <option value="6">Expert (6×6)</option>
+        </select>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <label for="snap">Snap</label>
+        <select id="snap">
+          <option value="tight">Tight</option>
+          <option value="normal" selected>Normal</option>
+          <option value="loose">Loose</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="control">
+      <h3>Controls</h3>
+      <div class="buttons">
+        <button id="btnShuffle">Shuffle & Start</button>
+        <button id="btnReset" class="secondary">Reset</button>
+        <button id="btnPeek" class="secondary">Peek</button>
+        <button id="btnGiveUp" class="danger">Give Up</button>
+      </div>
+      <div class="hint">Drag tiles to their correct spots. Pieces snap into place near the target.</div>
+    </div>
+
+    <div class="control">
+      <h3>Stats</h3>
+      <div class="stats">
+        <div class="stat">
+          <div class="label">Timer</div>
+          <div class="value" id="timer">00:00</div>
+        </div>
+        <div class="stat">
+          <div class="label">Moves</div>
+          <div class="value" id="moves">0</div>
+        </div>
+        <div class="stat">
+          <div class="label">Solved</div>
+          <div class="value" id="solved">0%</div>
+        </div>
+      </div>
+      <div class="progress"><div id="progressBar"></div></div>
+    </div>
+  </aside>
+
+  <main class="panel canvas-wrap">
+    <canvas id="board" width="900" height="600" aria-label="Puzzle board"></canvas>
+  </main>
+
+  <div class="toast" id="toast"></div>
+  <footer>Built with HTML5 Canvas + Vanilla JS — Drag, drop, snap, and enjoy.</footer>
+
+  <script>
+    // ======= DOM =======
+    const canvas = document.getElementById('board');
+    const ctx = canvas.getContext('2d');
+    const input = document.getElementById('imageInput');
+    const selDifficulty = document.getElementById('difficulty');
+    const selSnap = document.getElementById('snap');
+    const btnShuffle = document.getElementById('btnShuffle');
+    const btnReset = document.getElementById('btnReset');
+    const btnPeek = document.getElementById('btnPeek');
+    const btnGiveUp = document.getElementById('btnGiveUp');
+    const statusEl = document.getElementById('status');
+    const timerEl = document.getElementById('timer');
+    const movesEl = document.getElementById('moves');
+    const solvedEl = document.getElementById('solved');
+    const progressBar = document.getElementById('progressBar');
+    const toast = document.getElementById('toast');
+
+    // ======= State =======
+    const state = {
+      img: null,
+      rows: 4, cols: 4,
+      tiles: [], // {r,c, x,y, w,h, correctX, correctY, locked, imgX, imgY, imgW, imgH}
+      dragging: null, // {tile, dx, dy}
+      startedAt: 0,
+      elapsed: 0,
+      timerId: null,
+      moves: 0,
+      solving: false,
+      peekMode: false,
+      snapPx: 18,
+      solvedCount: 0,
+      board:{x:0, y:0, w:canvas.width, h:canvas.height},
+      imageRect:{x:0, y:0, w:0, h:0}, // fitted image rect inside canvas
+    };
+
+    function showToast(msg){
+      toast.textContent = msg;
+      toast.style.display = 'block';
+      clearTimeout(showToast.tid);
+      showToast.tid = setTimeout(()=>toast.style.display='none', 1800);
+    }
+
+    function mmss(ms){
+      const s = Math.floor(ms/1000);
+      const m = Math.floor(s/60);
+      const ss = String(s%60).padStart(2,'0');
+      const mm = String(m).padStart(2,'0');
+      return mm+':'+ss;
+    }
+
+    function setStatus(t){ statusEl.textContent = t; }
+
+    // ======= Image handling =======
+    input.addEventListener('change', e=>{
+      const file = e.target.files[0];
+      if(!file) return;
+      const img = new Image();
+      img.onload = ()=>{
+        state.img = img;
+        fitImageToCanvas();
+        initTiles();
+        draw();
+        setStatus('Image loaded — choose difficulty and press "Shuffle & Start".');
+      };
+      img.onerror = ()=> showToast('Could not load image');
+      img.src = URL.createObjectURL(file);
+    });
+
+    function fitImageToCanvas(){
+      if(!state.img) return;
+      const cw = canvas.width, ch = canvas.height;
+      const iw = state.img.width, ih = state.img.height;
+      const scale = Math.min(cw/iw, ch/ih);
+      const w = Math.floor(iw*scale);
+      const h = Math.floor(ih*scale);
+      state.imageRect = { x: Math.floor((cw-w)/2), y: Math.floor((ch-h)/2), w, h };
+    }
+
+    function updateSnap(){
+      const mode = selSnap.value;
+      state.snapPx = mode==='tight' ? 10 : mode==='loose' ? 28 : 18;
+    }
+
+    selSnap.addEventListener('change', ()=>{
+      updateSnap();
+      showToast('Snap set: '+selSnap.value);
+    });
+
+    // ======= Tiles =======
+    function initTiles(){
+      state.rows = state.cols = parseInt(selDifficulty.value,10);
+      updateSnap();
+      state.tiles = [];
+      state.moves = 0;
+      state.solvedCount = 0;
+      updateStats();
+
+      const {x:ix,y:iy,w:iw,h:ih} = state.imageRect;
+      const tw = Math.floor(iw/state.cols);
+      const th = Math.floor(ih/state.rows);
+
+      for(let r=0; r<state.rows; r++){
+        for(let c=0; c<state.cols; c++){
+          const correctX = ix + c*tw;
+          const correctY = iy + r*th;
+
+          state.tiles.push({
+            id: r*state.cols+c,
+            r, c,
+            x: correctX, y: correctY,
+            w: tw, h: th,
+            correctX, correctY,
+            locked: false,
+            imgX: c*tw, imgY: r*th,
+            imgW: tw, imgH: th,
+          });
+        }
+      }
+      layoutInitial();
+    }
+
+    function layoutInitial(){
+      // Start with solved layout (for preview); user must press Shuffle
+      state.tiles.forEach(t=>{ t.x = t.correctX; t.y = t.correctY; t.locked=false; });
+      state.solving = false;
+      stopTimer();
+      state.elapsed = 0;
+      updateStats();
+      setStatus('Ready — press "Shuffle & Start".');
+    }
+
+    function shuffleTiles(){
+      // Scatter pieces around within the image rect area to keep things reachable
+      const pad = 8;
+      const {x:ix, y:iy, w:iw, h:ih} = state.imageRect;
+      const area = {x: ix - pad, y: iy - pad, w: iw + pad*2, h: ih + pad*2};
+
+      for(const t of state.tiles){
+        t.locked = false;
+        // Random cell-based placement to reduce overlaps
+        const rx = area.x + Math.random()*(area.w - t.w);
+        const ry = area.y + Math.random()*(area.h - t.h);
+        t.x = Math.round(rx);
+        t.y = Math.round(ry);
+      }
+      // Make sure not already solved
+      if (checkSolved(true)) shuffleTiles();
+
+      // Start game
+      startTimer();
+      state.moves = 0;
+      state.solving = true;
+      updateStats();
+    }
+
+    // ======= Timer / Stats =======
+    function startTimer(){
+      state.startedAt = performance.now();
+      stopTimer();
+      state.timerId = setInterval(()=>{
+        state.elapsed = performance.now() - state.startedAt;
+        updateTimer();
+      }, 250);
+    }
+    function stopTimer(){ if(state.timerId){ clearInterval(state.timerId); state.timerId=null; } }
+    function updateTimer(){ timerEl.textContent = mmss(state.elapsed); }
+    function updateStats(){
+      movesEl.textContent = state.moves;
+      const total = state.tiles.length || 1;
+      const percent = Math.round((state.tiles.filter(t=>t.locked).length / total) * 100);
+      solvedEl.textContent = percent + '%';
+      progressBar.style.width = percent + '%';
+    }
+
+    // ======= Drawing =======
+    function clear(){ ctx.clearRect(0,0,canvas.width,canvas.height); }
+    function drawBoardFrame(){
+      // subtle border around image area
+      const r = state.imageRect;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255,255,255,.15)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(r.x-2, r.y-2, r.w+4, r.h+4);
+      ctx.restore();
+    }
+    function drawGrid(){
+      const r = state.imageRect;
+      const tw = r.w/state.cols, th = r.h/state.rows;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255,255,255,.06)';
+      for(let i=1;i<state.cols;i++){
+        const x = Math.round(r.x + i*tw) + .5;
+        ctx.beginPath(); ctx.moveTo(x, r.y); ctx.lineTo(x, r.y+r.h); ctx.stroke();
+      }
+      for(let j=1;j<state.rows;j++){
+        const y = Math.round(r.y + j*th) + .5;
+        ctx.beginPath(); ctx.moveTo(r.x, y); ctx.lineTo(r.x+r.w, y); ctx.stroke();
+      }
+      ctx.restore();
+    }
+    function drawPieces(){
+      // draw unlocked first, then locked on top to emphasize placed tiles
+      const unlocked = state.tiles.filter(t=>!t.locked);
+      const locked = state.tiles.filter(t=>t.locked);
+
+      for(const t of unlocked){ drawTile(t); }
+      for(const t of locked){ drawTile(t); }
+
+      if(state.peekMode && state.img){
+        ctx.save();
+        ctx.globalAlpha = .25;
+        const r = state.imageRect;
+        ctx.drawImage(state.img, 0,0, state.img.width, state.img.height, r.x, r.y, r.w, r.h);
+        ctx.restore();
+      }
+    }
+    function drawTile(t){
+      if(!state.img) return;
+      ctx.save();
+      // drop shadow
+      ctx.shadowColor = 'rgba(0,0,0,.7)';
+      ctx.shadowBlur = 14; ctx.shadowOffsetY = 6;
+      // piece
+      ctx.drawImage(
+        state.img,
+        t.imgX, t.imgY, t.imgW, t.imgH,
+        t.x, t.y, t.w, t.h
+      );
+      // outline
+      ctx.shadowColor = 'transparent';
+      ctx.strokeStyle = t.locked ? 'rgba(142,246,210,.9)' : 'rgba(255,255,255,.15)';
+      ctx.lineWidth = t.locked ? 2 : 1;
+      ctx.strokeRect(t.x+.5, t.y+.5, t.w, t.h);
+      ctx.restore();
+    }
+    function draw(){
+      clear();
+      drawBoardFrame();
+      drawGrid();
+      drawPieces();
+    }
+
+    // ======= Interaction (mouse & touch) =======
+    function getPointerPos(evt){
+      const rect = canvas.getBoundingClientRect();
+      const isTouch = evt.touches && evt.touches[0];
+      const cx = isTouch ? evt.touches[0].clientX : evt.clientX;
+      const cy = isTouch ? evt.touches[0].clientY : evt.clientY;
+      const x = (cx - rect.left) * (canvas.width / rect.width);
+      const y = (cy - rect.top) * (canvas.height / rect.height);
+      return {x, y};
+    }
+    function hitTest(x, y){
+      // top-most first (reverse order)
+      for(let i=state.tiles.length-1;i>=0;i--){
+        const t = state.tiles[i];
+        if(x>=t.x && y>=t.y && x<=t.x+t.w && y<=t.y+t.h && !t.locked){
+          return t;
+        }
+      }
+      return null;
+    }
+    function pointerDown(evt){
+      if(!state.solving) return;
+      const {x, y} = getPointerPos(evt);
+      const tile = hitTest(x, y);
+      if(tile){
+        state.dragging = { tile, dx: x - tile.x, dy: y - tile.y };
+        canvas.style.cursor = 'grabbing';
+        // bring to front
+        const idx = state.tiles.indexOf(tile);
+        state.tiles.splice(idx,1);
+        state.tiles.push(tile);
+        evt.preventDefault();
+      }
+    }
+    function pointerMove(evt){
+      if(!state.dragging) return;
+      const {x, y} = getPointerPos(evt);
+      const t = state.dragging.tile;
+      t.x = Math.round(x - state.dragging.dx);
+      t.y = Math.round(y - state.dragging.dy);
+      draw();
+      evt.preventDefault();
+    }
+    function pointerUp(evt){
+      if(!state.dragging) return;
+      const t = state.dragging.tile;
+      state.dragging = null;
+      canvas.style.cursor = 'grab';
+
+      // snap if close
+      const dx = Math.abs(t.x - t.correctX);
+      const dy = Math.abs(t.y - t.correctY);
+      if(dx <= state.snapPx && dy <= state.snapPx){
+        t.x = t.correctX;
+        t.y = t.correctY;
+        if(!t.locked){
+          t.locked = true;
+          state.solvedCount++;
+        }
+      }
+      state.moves++;
+      updateStats();
+      draw();
+      checkSolved();
+      evt && evt.preventDefault();
+    }
+
+    canvas.addEventListener('mousedown', pointerDown);
+    canvas.addEventListener('mousemove', pointerMove);
+    window.addEventListener('mouseup', pointerUp);
+
+    canvas.addEventListener('touchstart', pointerDown, {passive:false});
+    canvas.addEventListener('touchmove', pointerMove, {passive:false});
+    canvas.addEventListener('touchend', pointerUp, {passive:false});
+
+    // ======= Win detection =======
+    function checkSolved(silent=false){
+      const allLocked = state.tiles.every(t=>t.locked);
+      if(allLocked && state.solving){
+        state.solving = false;
+        stopTimer();
+        updateStats();
+        if(!silent){
+          setStatus('Solved! Great job.');
+          showToast('🎉 Puzzle solved in '+mmss(state.elapsed)+' with '+state.moves+' moves.');
+        }
+        return true;
+      }
+      return allLocked;
+    }
+
+    // ======= Buttons =======
+    btnShuffle.addEventListener('click', ()=>{
+      if(!state.img){ showToast('Upload an image first.'); return; }
+      initTiles();
+      shuffleTiles();
+      setStatus('Drag tiles to solve the puzzle.');
+      draw();
+    });
+    btnReset.addEventListener('click', ()=>{
+      if(!state.img){ showToast('Upload an image first.'); return; }
+      initTiles();
+      layoutInitial();
+      draw();
+      showToast('Reset to preview layout.');
+    });
+    btnPeek.addEventListener('click', ()=>{
+      state.peekMode = !state.peekMode;
+      btnPeek.textContent = state.peekMode ? 'Hide' : 'Peek';
+      draw();
+    });
+    btnGiveUp.addEventListener('click', ()=>{
+      if(!state.img){ showToast('Upload an image first.'); return; }
+      state.tiles.forEach(t=>{ t.x=t.correctX; t.y=t.correctY; t.locked=true; });
+      state.solving = false;
+      stopTimer();
+      draw();
+      updateStats();
+      setStatus('Revealed solution.');
+    });
+
+    // ======= Resize / DPR handling =======
+    function resizeCanvas(){
+      const dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+      const cssWidth = Math.min(window.innerWidth - 40, 900);
+      const cssHeight = Math.round(cssWidth * 2/3);
+      canvas.style.width = cssWidth + 'px';
+      canvas.style.height = cssHeight + 'px';
+      canvas.width = Math.round(cssWidth * dpr);
+      canvas.height = Math.round(cssHeight * dpr);
+      ctx.setTransform(dpr,0,0,dpr,0,0); // scale drawings automatically
+      fitImageToCanvas();
+      if(state.img && !state.solving){
+        initTiles();
+        layoutInitial();
+      }
+      draw();
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas(); // initial
+
+    // Keyboard helper: press Space to toggle Peek
+    window.addEventListener('keydown', (e)=>{
+      if(e.code==='Space'){ e.preventDefault(); btnPeek.click(); }
+    });
+  </script>
+</body>
+</html>
